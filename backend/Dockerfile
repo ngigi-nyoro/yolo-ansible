@@ -1,19 +1,32 @@
-# Use a small, stable Node base
-FROM node:18-alpine
+FROM node:18-alpine AS build
 
+# Set working directory
 WORKDIR /usr/src/app
 
-# Copy package files and install only production deps
+# Copy dependency files
 COPY package*.json ./
-RUN npm ci --only=production
 
-# Copy source
+# Install only production dependencies
+RUN npm ci --omit=dev
+
+# Copy the rest of the application
 COPY . .
 
-# Expose runtime port
+FROM alpine:3.18
+
+# Set working directory for runtime container
+WORKDIR /app
+
+# Install Node.js runtime
+RUN apk add --no-cache nodejs npm
+
+# Copy necessary files from build stage
+COPY --from=build /usr/src/app /app
+
+# Expose backend port
 EXPOSE 5000
 
-ENV NODE_ENV=production PORT=5000
+ENV NODE_ENV=production
 
-# Start server using the script defined in package.json
-CMD ["npm", "start"]
+# Start the server
+CMD ["node", "server.js"]
