@@ -1,28 +1,35 @@
-# Use an official Node runtime as a parent image
-FROM node:14-slim AS build
+FROM node:18-alpine AS build
 
-# Set the working directory in the container
+# Set working directory
 WORKDIR /usr/src/app
 
-# Copy the package.json and package-lock.json files to the container
+# Copy only package files first (for layer caching)
 COPY package*.json ./
 
-# Install application dependencies
-RUN npm install
+# Install dependencies - use clean install for reproducibility
+RUN npm ci --silent
 
-# Copy the rest of the application code to the container
+# Copy the rest of the app
 COPY . .
 
-FROM alpine:3.16.7
+# Build the app for production
+RUN npm run build
 
+
+# ---------- Stage 2: Run the built app ----------
+FROM node:18-alpine
+
+# Set working directory for runtime container
 WORKDIR /app
 
-RUN apk update && apk add npm
+# Copy build output from the previous stage
+COPY --from=build /usr/src/app/build ./build
 
-COPY --from=build /usr/src/app /app
+# Install a lightweight static file server
+RUN npm install -g serve
 
-# Expose the port the app runs on
+# Expose the port React serves on
 EXPOSE 3000
 
-# Define the command to run your app
-CMD ["npm", "start"]
+# Serve the production build
+CMD ["serve", "-s", "build", "-l", "3000"]
