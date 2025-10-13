@@ -1,63 +1,92 @@
-# version: "3.8"
+# ==============================================
+# YOLO E-COMMERCE APPLICATION - DOCKER COMPOSE
+# ==============================================
+# This file defines a full microservices setup for the Yolo app.
+# It includes three containers: MongoDB (Database), Backend (API),
+# and Client (React Frontend). Each service runs in isolation
+# but communicates internally via a custom bridge network.
+#
+# Two networks are defined:
+# 1. yolo-network: Internal app communication (client <> backend <> mongodb)
+# 2. optional activatable external-network: Shared external network for cross-project access
+#
+# Author: Lawrence Nyoro
+# Version: v1.1.0
+# ==============================================
+
+#version: "3.8"
 
 services:
   # ---------------------------
-  # Frontend Service
-  # ---------------------------
-  client:
-    build: ./client
-    container_name: client
-    ports:
-      - "3000:3000"
-    stdin_open: true
-    tty: true
-    depends_on:
-      - backend
-    networks:
-      - net
-
-  # ---------------------------
-  # Backend Service
-  # ---------------------------
-  backend:
-    build: ./backend
-    container_name: backend
-    restart: always
-    environment:
-      - PORT=5000
-      - MONGODB_URI=mongodb://mongo:27017/yolomy
-    ports:
-      - "5000:5000"
-    depends_on:
-      - mongo
-    networks:
-      - net
-
-  # ---------------------------
-  # MongoDB Service
+  # MongoDB Service (Database)
   # ---------------------------
   mongo:
-    image: mongo:6.0
+    image: mongo:6.0                           
     container_name: mongo
-    restart: always
+    restart: always                           
     ports:
-      - "27017:27017"
+      - "27017:27017"                          
     volumes:
-      - mongo-data:/data/db
+      - mongo-data:/data/db                    
     networks:
-      - net
+      yolo-network:
+        ipv4_address: 172.30.0.10   # Static internal IP
+
+  # ---------------
+  # Backend Service
+  # ---------------
+  backend:
+    image: nyorojnr/yolo-backend:v1.0.0       
+    container_name: backend
+    restart: always
+    depends_on:
+      - mongo                                  
+    environment:
+      - MONGODB_URI=mongodb://mongo:27017/yolomy  
+      - NODE_ENV=production
+    ports:
+      - "5000:5000"                            
+    networks:
+      yolo-network:
+        ipv4_address: 172.30.0.20   # Internal access for client and DB
+      #external-network:
+        #ipv4_address: 172.40.0.20  # Optional: For external visibility e.g. for integration
+
+  # ---------------------------
+  # Client Service (Frontend)
+  # ---------------------------
+  client:
+    image: nyorojnr/yolo-client:v1.0.0         
+    container_name: client
+    restart: always
+    depends_on:
+      - backend                                
+    ports:
+      - "3000:3000"                            
+    environment:
+      - REACT_APP_API_URL=http://backend:5000  
+    networks:
+      yolo-network:
+        ipv4_address: 172.30.0.30  # Internal connection to backend
+
+
+# MongoDB volume for persistent storage.
+volumes:
+  mongo-data:
 
 # ---------------------------
 # Network Configuration
 # ---------------------------
+# yolo-network: Internal isolated bridge network for app services
 networks:
-  net:
+  yolo-network:
     driver: bridge
     attachable: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+          gateway: 172.30.0.1
 
-# ---------------------------
-# Persistent Volume
-# ---------------------------
-volumes:
-  mongo-data:
-    driver: local
+  #Optional external-network: shared bridge for cross-container access
+  #external-network:
+    #external: true   # Must exist before running compose 
