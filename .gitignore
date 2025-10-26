@@ -7,3 +7,33 @@ vault.yml
 .vscode
 .vscode/*
 .vscode/*.json
+
+# Vagrant
+.vagrant/
+*.box
+
+# Ansible
+*.retry
+*.log
+.ansible/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+.terraform.lock.hcl
+terraform.tfvars
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sensitive
+credentials.yml
+vault-password.txt
