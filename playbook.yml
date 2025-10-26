@@ -1,0 +1,86 @@
+---
+# YOLO E-Commerce Application Deployment
+# This playbook orchestrates the deployment of a containerized e-commerce platform using Docker.
+#
+# Execution Order:
+# 1. Docker - Install container runtime
+# 2. MongoDB - Deploy database with persistence
+# 3. Backend - Deploy API server
+# 4. Frontend - Deploy React application
+
+- name: Deploy YOLO E-Commerce Application
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  pre_tasks:
+    - name: Display deployment information
+      debug:
+        msg:
+          - "Starting YOLO Application Deployment"
+          - "Environment: {{ deployment_env }}"
+          - "Application: {{ app_name }} {{ app_version }}"
+          - "Target Host: {{ ansible_hostname }}"
+      tags: always
+
+    - name: Ensure data directories exist
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - "{{ data_directory }}"
+        - "{{ backup_directory }}"
+      tags: always
+
+  roles:
+    - role: docker
+      tags:
+        - setup
+        - docker
+
+    - role: mongodb
+      tags:
+        - database
+        - mongodb
+        - persistence
+
+    - role: backend
+      tags:
+        - api
+        - backend
+
+    - role: frontend
+      tags:
+        - client
+        - frontend
+        - web
+
+  post_tasks:
+    - name: Display running containers
+      command: docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+      register: container_status
+      changed_when: false
+      tags: always
+
+    - name: Show container status
+      debug:
+        msg: "{{ container_status.stdout_lines }}"
+      tags: always
+
+    - name: Verify network configuration
+      command: docker network inspect {{ docker_network_name }}
+      register: network_info
+      changed_when: false
+      tags: always
+
+    - name: Display deployment summary
+      debug:
+        msg:
+          - "Deployment Complete!"
+          - "Access your application at:"
+          - "  http://localhost:{{ frontend_port }}"
+          - ""
+          - "Container Status:"
+          - "{{ container_status.stdout }}"
+      tags: always
