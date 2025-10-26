@@ -1,0 +1,27 @@
+---
+# Global variables for YOLO application deployment
+
+# Application metadata
+app_name: yolo-ecommerce
+app_version: v1.0.0
+deployment_env: production
+
+# Docker network configuration
+docker_network_name: yolo-network
+docker_network_subnet: 172.30.0.0/16
+docker_network_gateway: 172.30.0.1
+
+# Container images
+mongodb_image: mongo:6.0
+backend_image: nyorojnr/yolo-backend:v1.0.0
+frontend_image: nyorojnr/yolo-client:v1.0.0
+
+# Ports
+mongodb_port: 27017
+backend_port: 5000
+frontend_port: 3000
+
+# Paths
+data_directory: /opt/yolo-data
+mongodb_data_path: "{{ data_directory }}/mongodb"
+backup_directory: "{{ data_directory }}/backups"
