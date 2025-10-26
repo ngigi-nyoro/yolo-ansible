@@ -1,0 +1,5 @@
+---
+frontend_container_name: client
+frontend_network_ip: 172.30.0.30
+frontend_restart_policy: always
+frontend_api_url: "http://{{ backend_network_ip }}:5000"

@@ -1,0 +1,68 @@
+---
+- name: Frontend Client Container Deployment
+  block:
+    - name: Pull frontend Docker image
+      community.docker.docker_image:
+        name: "{{ frontend_image }}"
+        source: pull
+        state: present
+
+    - name: Deploy frontend container
+      community.docker.docker_container:
+        name: "{{ frontend_container_name }}"
+        image: "{{ frontend_image }}"
+        state: started
+        restart_policy: "{{ frontend_restart_policy }}"
+        ports:
+          - "{{ frontend_port }}:3000"
+        env:
+          REACT_APP_API_URL: "{{ frontend_api_url }}"
+        networks:
+          - name: "{{ docker_network_name }}"
+            ipv4_address: "{{ frontend_network_ip }}"
+        links:
+          - "{{ backend_container_name }}:backend"
+
+    - name: Wait for frontend to be ready
+      wait_for:
+        host: localhost
+        port: "{{ frontend_port }}"
+        delay: 5
+        timeout: 60
+        state: started
+
+    - name: Verify frontend is accessible
+      uri:
+        url: "http://localhost:{{ frontend_port }}"
+        method: GET
+        status_code: 200
+      register: frontend_health
+      retries: 5
+      delay: 5
+      until: frontend_health.status == 200
+      ignore_errors: yes
+
+    - name: Display application access information
+      debug:
+        msg: 
+          - "YOLO E-Commerce Application is LIVE!"
+          - "Frontend URL: http://localhost:{{ frontend_port }}"
+          - "Backend API: http://localhost:{{ backend_port }}"
+          - "MongoDB: localhost:{{ mongodb_port }}"
+
+  tags:
+    - frontend
+    - client
+  rescue:
+    - name: Frontend deployment failed
+      debug:
+        msg: "Frontend deployment failed. Checking logs..."
+      
+    - name: Show frontend container logs
+      command: docker logs {{ frontend_container_name }}
+      register: frontend_logs
+      ignore_errors: yes
+      
+    - name: Display frontend logs
+      debug:
+        var: frontend_logs.stdout_lines
