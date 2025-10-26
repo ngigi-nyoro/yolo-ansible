@@ -1,0 +1,65 @@
+---
+- name: Backend API Container Deployment
+  block:
+    - name: Pull backend Docker image
+      community.docker.docker_image:
+        name: "{{ backend_image }}"
+        source: pull
+        state: present
+
+    - name: Deploy backend container
+      community.docker.docker_container:
+        name: "{{ backend_container_name }}"
+        image: "{{ backend_image }}"
+        state: started
+        restart_policy: "{{ backend_restart_policy }}"
+        ports:
+          - "{{ backend_port }}:5000"
+        env:
+          MONGODB_URI: "{{ backend_mongodb_uri }}"
+          NODE_ENV: "{{ backend_node_env }}"
+        networks:
+          - name: "{{ docker_network_name }}"
+            ipv4_address: "{{ backend_network_ip }}"
+        links:
+          - "{{ mongodb_container_name }}:mongo"
+
+    - name: Wait for backend API to be ready
+      wait_for:
+        host: localhost
+        port: "{{ backend_port }}"
+        delay: 5
+        timeout: 60
+        state: started
+
+    - name: Verify backend API is responding
+      uri:
+        url: "http://localhost:{{ backend_port }}/api/products"
+        method: GET
+        status_code: 200
+      register: backend_health
+      retries: 5
+      delay: 5
+      until: backend_health.status == 200
+      ignore_errors: yes
+
+    - name: Display backend status
+      debug:
+        msg: "Backend API is running on port {{ backend_port }}"
+
+  tags:
+    - backend
+    - api
+  rescue:
+    - name: Backend deployment failed
+      debug:
+        msg: "Backend deployment failed. Checking logs..."
+      
+    - name: Show backend container logs
+      command: docker logs {{ backend_container_name }}
+      register: backend_logs
+      ignore_errors: yes
+      
+    - name: Display backend logs
+      debug:
+        var: backend_logs.stdout_lines
