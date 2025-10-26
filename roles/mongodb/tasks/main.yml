@@ -1,0 +1,82 @@
+---
+- name: MongoDB Container Deployment
+  block:
+    - name: Create MongoDB data directory
+      file:
+        path: "{{ mongodb_data_path }}"
+        state: directory
+        mode: '0755'
+        owner: root
+        group: root
+
+    - name: Create Docker network for YOLO application
+      community.docker.docker_network:
+        name: "{{ docker_network_name }}"
+        driver: bridge
+        attachable: yes
+        ipam_config:
+          - subnet: "{{ docker_network_subnet }}"
+            gateway: "{{ docker_network_gateway }}"
+        state: present
+
+    - name: Pull MongoDB Docker image
+      community.docker.docker_image:
+        name: "{{ mongodb_image }}"
+        source: pull
+        state: present
+
+    - name: Deploy MongoDB container
+      community.docker.docker_container:
+        name: "{{ mongodb_container_name }}"
+        image: "{{ mongodb_image }}"
+        state: started
+        restart_policy: "{{ mongodb_restart_policy }}"
+        ports:
+          - "{{ mongodb_port }}:27017"
+        volumes:
+          - "{{ mongodb_data_path }}:/data/db"
+        networks:
+          - name: "{{ docker_network_name }}"
+            ipv4_address: "{{ mongodb_network_ip }}"
+        healthcheck:
+          test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+          interval: 10s
+          timeout: 5s
+          retries: 3
+
+    - name: Wait for MongoDB to be ready
+      wait_for:
+        host: localhost
+        port: "{{ mongodb_port }}"
+        delay: "{{ mongodb_healthcheck_delay }}"
+        timeout: 60
+        state: started
+
+    - name: Verify MongoDB is accepting connections
+      command: docker exec {{ mongodb_container_name }} mongosh --eval "db.adminCommand('ping')"
+      register: mongodb_health
+      changed_when: false
+      retries: "{{ mongodb_healthcheck_retries }}"
+      delay: 5
+      until: mongodb_health.rc == 0
+
+    - name: Display MongoDB status
+      debug:
+        msg: "MongoDB is running and healthy on port {{ mongodb_port }}"
+
+  tags:
+    - mongodb
+    - database
+  rescue:
+    - name: MongoDB deployment failed
+      debug:
+        msg: "MongoDB deployment failed. Check container logs with: docker logs {{ mongodb_container_name }}"
+      
+    - name: Show MongoDB container logs
+      command: docker logs {{ mongodb_container_name }}
+      register: mongo_logs
+      ignore_errors: yes
+      
+    - name: Display logs
+      debug:
+        var: mongo_logs.stdout_lines

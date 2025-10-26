@@ -1,0 +1,7 @@
+---
+mongodb_container_name: mongo
+mongodb_network_ip: 172.30.0.10
+mongodb_restart_policy: always
+mongodb_healthcheck_retries: 5
+mongodb_healthcheck_delay: 10
+mongodb_database_name: yolomy
