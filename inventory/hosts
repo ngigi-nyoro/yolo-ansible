@@ -1,6 +1,6 @@
 [yolo_servers]
-default ansible_host=127.0.0.1 ansible_port=2222 ansible_user=vagrant ansible_private_key_file=.vagrant/machines/default/virtualbox/private_key
+default ansible_host=127.0.0.1 ansible_port=2200 ansible_user=vagrant ansible_ssh_private_key_file=/home/ngiginyoro/.vagrant.d/insecure_private_keys/vagrant.key.ed25519
 
 [yolo_servers:vars]
 ansible_python_interpreter=/usr/bin/python3
-ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+ansible_ssh_common_args='-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -o IdentityFile=/home/ngiginyoro/.vagrant.d/insecure_private_keys/vagrant.key.rsa -o IdentityFile=/home/ngiginyoro/.vagrant.d/insecure_private_keys/vagrant.key.ed25519'
